@@ -1,4 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import zod from 'zod';
 
@@ -27,11 +27,7 @@ const editDocumentInputSchema = zod.object({
 
 const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): ToolOutput => {
   if (!Object.hasOwn(docs, docId)) {
-    return {
-      content: [
-        { type: 'text', text: `Doc with id '${docId}' not found.` },
-      ],
-    };
+    throw new Error(`Doc with id '${docId}' not found.`);
   }
 
   return {
@@ -43,11 +39,7 @@ const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): Too
 
 const editDocument = ({ docId, oldSrt, newStr }: zod.infer<typeof editDocumentInputSchema>): ToolOutput => {
   if (!Object.hasOwn(docs, docId)) {
-    return {
-      content: [
-        { type: 'text', text: `Doc with id '${docId}' not found.` },
-      ],
-    };
+    throw new Error(`Doc with id '${docId}' not found.`);
   }
 
   docs[docId] = docs[docId].replace(oldSrt, newStr);
@@ -75,6 +67,35 @@ server.registerTool(
     inputSchema: editDocumentInputSchema,
   },
   editDocument,
+);
+
+server.registerResource(
+  'list_docs',
+  'docs://documents',
+  {},
+  (uri) => ({
+    contents: [
+      { uri: uri.href, text: JSON.stringify(Object.keys(docs)), mimeType: 'application/json' },
+    ],
+  }),
+);
+
+server.registerResource(
+  'fetch_doc',
+  new ResourceTemplate("docs://documents/{docId}", { list: undefined }),
+  {},
+  (uri, params) => {
+    const docId = params.docId as keyof typeof docs;
+    if (!docId || !Object.hasOwn(docs, docId)) {
+      throw new Error(`Doc with id '${docId}' not found.`);
+    }
+
+    return {
+      contents: [
+        { uri: uri.href, text: docs[docId], mimeType: 'text/plain' },
+      ],
+    };
+  },
 );
 
 const main = async (): Promise<void> => {

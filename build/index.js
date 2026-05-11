@@ -1,4 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import zod from 'zod';
 const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
@@ -20,11 +20,7 @@ const editDocumentInputSchema = zod.object({
 });
 const readDocument = ({ docId }) => {
     if (!Object.hasOwn(docs, docId)) {
-        return {
-            content: [
-                { type: 'text', text: `Doc with id '${docId}' not found.` },
-            ],
-        };
+        throw new Error(`Doc with id '${docId}' not found.`);
     }
     return {
         content: [
@@ -34,11 +30,7 @@ const readDocument = ({ docId }) => {
 };
 const editDocument = ({ docId, oldSrt, newStr }) => {
     if (!Object.hasOwn(docs, docId)) {
-        return {
-            content: [
-                { type: 'text', text: `Doc with id '${docId}' not found.` },
-            ],
-        };
+        throw new Error(`Doc with id '${docId}' not found.`);
     }
     docs[docId] = docs[docId].replace(oldSrt, newStr);
     return {
@@ -55,6 +47,22 @@ server.registerTool('edit_document', {
     description: 'Edit a document by replacing a string in the documents content with a new string',
     inputSchema: editDocumentInputSchema,
 }, editDocument);
+server.registerResource('list_docs', 'docs://documents', {}, (uri) => ({
+    contents: [
+        { uri: uri.href, text: JSON.stringify(Object.keys(docs)), mimeType: 'application/json' },
+    ],
+}));
+server.registerResource('fetch_doc', new ResourceTemplate("docs://documents/{docId}", { list: undefined }), {}, (uri, params) => {
+    const docId = params.docId;
+    if (!docId || !Object.hasOwn(docs, docId)) {
+        throw new Error(`Doc with id '${docId}' not found.`);
+    }
+    return {
+        contents: [
+            { uri: uri.href, text: docs[docId], mimeType: 'text/plain' },
+        ],
+    };
+});
 const main = async () => {
     const transport = new StdioServerTransport();
     await server.connect(transport);
