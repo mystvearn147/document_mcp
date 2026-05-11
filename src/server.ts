@@ -6,9 +6,9 @@ import type {
   ReadResourceCallback,
   ReadResourceTemplateCallback,
   PromptCallback,
-} from '@modelcontextprotocol/sdk/server/mcp.js';
+} from '@modelcontextprotocol/sdk/server/mcp';
 
-const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
+const server = new McpServer({ version: '0.0.1', name: 'DocumentMCPServer' });
 
 const docs = {
   'deposition.md': 'This deposition covers the testimony of Angela Smith, P.E.',

@@ -1,7 +1,7 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import zod from 'zod';
-const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
+const server = new McpServer({ version: '0.0.1', name: 'DocumentMCPServer' });
 const docs = {
     'deposition.md': 'This deposition covers the testimony of Angela Smith, P.E.',
     'report.pdf': 'The report details the state of a 20m condenser tower.',
@@ -100,4 +100,4 @@ main().catch((error) => {
     console.error('Fatal error in main():', error);
     process.exit(1);
 });
-//# sourceMappingURL=index.js.map
+//# sourceMappingURL=server.js.map
