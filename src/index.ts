@@ -1,10 +1,48 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import zod from 'zod';
 
-const server = new McpServer({
-  version: '0.0.1',
-  name: 'document',
+type ToolOutput = { content: { type: 'text'; text: string }[] };
+
+const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
+
+const docs = {
+  'deposition.md': 'This deposition covers the testimony of Angela Smith, P.E.',
+  'report.pdf': 'The report details the state of a 20m condenser tower.',
+  'financials.docx': 'These financials outline the project\'s budget and expenditures.',
+  'outlook.pdf': 'This document presents the projected future performance of the system.',
+  'plan.md': 'The plan outlines the steps for the project\'s implementation.',
+  'spec.txt': 'These specifications define the technical requirements for the equipment.',
+};
+
+const readDocumentInputSchema = zod.object({
+  docId: zod.string().describe('Id of the document to read'),
 });
+
+const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): ToolOutput => {
+  if (!Object.hasOwn(docs, docId)) {
+    return {
+      content: [
+        { type: 'text', text: `Doc with id '${docId}' not found` },
+      ],
+    };
+  }
+
+  return {
+    content: [
+      { type: 'text', text: docs[docId as keyof typeof docs] },
+    ],
+  };
+};
+
+server.registerTool(
+  'read_doc_contents',
+  {
+    description: 'Read the contents of a document and return it as a string.',
+    inputSchema: readDocumentInputSchema,
+  },
+  readDocument,
+);
 
 const main = async (): Promise<void> => {
   const transport = new StdioServerTransport();
