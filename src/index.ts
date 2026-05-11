@@ -24,7 +24,7 @@ const readDocumentToolInputSchema = zod.object({
 
 const editDocumentToolInputSchema = zod.object({
   docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id as keyof typeof docs),
-  oldSrt: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
+  oldStr: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
   newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
 
@@ -40,12 +40,12 @@ const readDocumentTool: ToolCallback<typeof readDocumentToolInputSchema> = ({ do
   };
 };
 
-const editDocumentTool: ToolCallback<typeof editDocumentToolInputSchema> = ({ docId, oldSrt, newStr }) => {
+const editDocumentTool: ToolCallback<typeof editDocumentToolInputSchema> = ({ docId, oldStr, newStr }) => {
   if (!Object.hasOwn(docs, docId)) {
     throw new Error(`Doc with id '${docId}' not found.`);
   }
 
-  docs[docId] = docs[docId].replace(oldSrt, newStr);
+  docs[docId] = docs[docId].replace(oldStr, newStr);
 
   return {
     content: [
