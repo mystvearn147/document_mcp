@@ -18,6 +18,9 @@ const editDocumentToolInputSchema = zod.object({
     oldStr: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
     newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
+const formatPromptArgsSchema = zod.object({
+    docId: zod.string().describe('Id of the document to format.').transform((id) => id),
+});
 const readDocumentTool = ({ docId }) => {
     if (!Object.hasOwn(docs, docId)) {
         throw new Error(`Doc with id '${docId}' not found.`);
@@ -55,6 +58,25 @@ const fetchDocResource = (uri, variables) => {
         ],
     };
 };
+const formatDocumentPrompt = ({ docId }) => ({
+    messages: [
+        {
+            role: 'user',
+            content: {
+                type: 'text',
+                text: `Your goal is to reformat a document to be written with markdown syntax.
+
+The id of the document you need to reformat is:
+<document_id>
+${docId}
+</document_id>
+
+Add in headers, bullet points, tables, etc as necessary. Feel free to add in extra text, but don't change the meaning of the report.
+Use the 'edit_document' tool to edit the document. After the document has been edited, respond with the final version of the doc. Don't explain your changes.`,
+            },
+        },
+    ],
+});
 server.registerTool('read_doc_contents', {
     description: 'Read the contents of a document and return it as a string.',
     inputSchema: readDocumentToolInputSchema,
@@ -65,6 +87,10 @@ server.registerTool('edit_document', {
 }, editDocumentTool);
 server.registerResource('list_docs', 'docs://documents', {}, listDocsResource);
 server.registerResource('fetch_doc', new ResourceTemplate("docs://documents/{docId}", { list: undefined }), {}, fetchDocResource);
+server.registerPrompt('format', {
+    description: 'Rewrites the contents of the document in Markdown format.',
+    argsSchema: formatPromptArgsSchema.shape
+}, formatDocumentPrompt);
 const main = async () => {
     const transport = new StdioServerTransport();
     await server.connect(transport);

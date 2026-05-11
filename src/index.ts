@@ -5,6 +5,7 @@ import type {
   ToolCallback,
   ReadResourceCallback,
   ReadResourceTemplateCallback,
+  PromptCallback,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
@@ -26,6 +27,10 @@ const editDocumentToolInputSchema = zod.object({
   docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id as keyof typeof docs),
   oldStr: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
   newStr: zod.string().describe('The new text to insert in place of the old text.'),
+});
+
+const formatPromptArgsSchema = zod.object({
+  docId: zod.string().describe('Id of the document to format.').transform((id) => id as keyof typeof docs),
 });
 
 const readDocumentTool: ToolCallback<typeof readDocumentToolInputSchema> = ({ docId }) => {
@@ -73,6 +78,25 @@ const fetchDocResource: ReadResourceTemplateCallback = (uri, variables) => {
   };
 };
 
+const formatDocumentPrompt: PromptCallback<typeof formatPromptArgsSchema.shape> = ({ docId }) => ({
+  messages: [
+    {
+      role: 'user',
+      content: {
+        type: 'text',
+        text: `Your goal is to reformat a document to be written with markdown syntax.
+
+The id of the document you need to reformat is:
+<document_id>
+${docId}
+</document_id>
+
+Add in headers, bullet points, tables, etc as necessary. Feel free to add in extra text, but don't change the meaning of the report.
+Use the 'edit_document' tool to edit the document. After the document has been edited, respond with the final version of the doc. Don't explain your changes.`,
+      },
+    },
+  ],
+});
 
 server.registerTool(
   'read_doc_contents',
@@ -104,6 +128,15 @@ server.registerResource(
   new ResourceTemplate("docs://documents/{docId}", { list: undefined }),
   {},
   fetchDocResource,
+);
+
+server.registerPrompt(
+  'format',
+  {
+    description: 'Rewrites the contents of the document in Markdown format.',
+    argsSchema: formatPromptArgsSchema.shape
+  },
+  formatDocumentPrompt,
 );
 
 const main = async (): Promise<void> => {
