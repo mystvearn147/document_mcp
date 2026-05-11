@@ -1,6 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import zod from 'zod';
 const listTools = async (mcp) => {
     const result = await mcp.listTools();
     return result.tools;
@@ -18,6 +17,14 @@ const readResource = async (mcp, uri) => {
     }
     return resource.mimeType === 'application/json' ? JSON.parse(text) : text;
 };
+const listPrompts = async (mcp) => {
+    const result = await mcp.listPrompts();
+    return result.prompts;
+};
+const getPrompt = async (mcp, promptName, args) => {
+    const result = await mcp.getPrompt({ name: promptName, arguments: args });
+    return result.messages;
+};
 const main = async () => {
     const client = new Client({ name: 'DocumentMCPClient', version: '0.0.1' });
     const transport = new StdioClientTransport({
@@ -31,9 +38,13 @@ const main = async () => {
     const callToolResult = await callTool(client, 'read_doc_contents', { docId: 'deposition.md' });
     console.log('Tool result:', callToolResult);
     const listDocsResourceResult = await readResource(client, 'docs://documents');
-    console.log('Resource result:', listDocsResourceResult);
+    console.log('List docs result:', listDocsResourceResult);
     const fetchDocResourceResult = await readResource(client, 'docs://documents/deposition.md');
-    console.log('Resource result:', fetchDocResourceResult);
+    console.log('Fetch doc result:', fetchDocResourceResult);
+    const listPromptsResult = await listPrompts(client);
+    console.log('List prompts result:', listPromptsResult);
+    const getPromptResult = await getPrompt(client, 'format', { docId: 'deposition.md' });
+    console.log('Get prompt result:', getPromptResult);
     await client.close();
     console.error('Document MCP Client disconnected.');
 };
