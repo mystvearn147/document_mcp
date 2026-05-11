@@ -11,13 +11,18 @@ const docs = {
     'spec.txt': 'These specifications define the technical requirements for the equipment.',
 };
 const readDocumentInputSchema = zod.object({
-    docId: zod.string().describe('Id of the document to read'),
+    docId: zod.string().describe('Id of the document to read.').transform((id) => id),
+});
+const editDocumentInputSchema = zod.object({
+    docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id),
+    oldSrt: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
+    newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
 const readDocument = ({ docId }) => {
     if (!Object.hasOwn(docs, docId)) {
         return {
             content: [
-                { type: 'text', text: `Doc with id '${docId}' not found` },
+                { type: 'text', text: `Doc with id '${docId}' not found.` },
             ],
         };
     }
@@ -27,14 +32,33 @@ const readDocument = ({ docId }) => {
         ],
     };
 };
+const editDocument = ({ docId, oldSrt, newStr }) => {
+    if (!Object.hasOwn(docs, docId)) {
+        return {
+            content: [
+                { type: 'text', text: `Doc with id '${docId}' not found.` },
+            ],
+        };
+    }
+    docs[docId] = docs[docId].replace(oldSrt, newStr);
+    return {
+        content: [
+            { type: 'text', text: `Document '${docId}' edited successfully.` },
+        ],
+    };
+};
 server.registerTool('read_doc_contents', {
     description: 'Read the contents of a document and return it as a string.',
     inputSchema: readDocumentInputSchema,
 }, readDocument);
+server.registerTool('edit_document', {
+    description: 'Edit a document by replacing a string in the documents content with a new string',
+    inputSchema: editDocumentInputSchema,
+}, editDocument);
 const main = async () => {
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error('Document MCP Server running on stdio');
+    console.error('Document MCP Server running on stdio.');
 };
 main().catch((error) => {
     console.error('Fatal error in main():', error);

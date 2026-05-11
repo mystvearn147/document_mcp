@@ -16,21 +16,45 @@ const docs = {
 };
 
 const readDocumentInputSchema = zod.object({
-  docId: zod.string().describe('Id of the document to read'),
+  docId: zod.string().describe('Id of the document to read.').transform((id) => id as keyof typeof docs),
+});
+
+const editDocumentInputSchema = zod.object({
+  docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id as keyof typeof docs),
+  oldSrt: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
+  newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
 
 const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): ToolOutput => {
   if (!Object.hasOwn(docs, docId)) {
     return {
       content: [
-        { type: 'text', text: `Doc with id '${docId}' not found` },
+        { type: 'text', text: `Doc with id '${docId}' not found.` },
       ],
     };
   }
 
   return {
     content: [
-      { type: 'text', text: docs[docId as keyof typeof docs] },
+      { type: 'text', text: docs[docId] },
+    ],
+  };
+};
+
+const editDocument = ({ docId, oldSrt, newStr }: zod.infer<typeof editDocumentInputSchema>): ToolOutput => {
+  if (!Object.hasOwn(docs, docId)) {
+    return {
+      content: [
+        { type: 'text', text: `Doc with id '${docId}' not found.` },
+      ],
+    };
+  }
+
+  docs[docId] = docs[docId].replace(oldSrt, newStr);
+
+  return {
+    content: [
+      { type: 'text', text: `Document '${docId}' edited successfully.` },
     ],
   };
 };
@@ -44,10 +68,19 @@ server.registerTool(
   readDocument,
 );
 
+server.registerTool(
+  'edit_document',
+  {
+    description: 'Edit a document by replacing a string in the documents content with a new string',
+    inputSchema: editDocumentInputSchema,
+  },
+  editDocument,
+);
+
 const main = async (): Promise<void> => {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('Document MCP Server running on stdio');
+  console.error('Document MCP Server running on stdio.');
 }
 
 main().catch((error) => {
