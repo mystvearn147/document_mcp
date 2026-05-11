@@ -1,0 +1,20 @@
+{
+  "name": "document_mcp",
+  "version": "0.0.1",
+  "description": "",
+  "license": "UNLICENSED",
+  "author": "Ton",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc && chmod 755 build/index.js"
+  },
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "@types/node": "^24.1.0"
+  }
+}
