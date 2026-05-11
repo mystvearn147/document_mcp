@@ -10,15 +10,15 @@ const docs = {
     'plan.md': 'The plan outlines the steps for the project\'s implementation.',
     'spec.txt': 'These specifications define the technical requirements for the equipment.',
 };
-const readDocumentInputSchema = zod.object({
+const readDocumentToolInputSchema = zod.object({
     docId: zod.string().describe('Id of the document to read.').transform((id) => id),
 });
-const editDocumentInputSchema = zod.object({
+const editDocumentToolInputSchema = zod.object({
     docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id),
     oldSrt: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
     newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
-const readDocument = ({ docId }) => {
+const readDocumentTool = ({ docId }) => {
     if (!Object.hasOwn(docs, docId)) {
         throw new Error(`Doc with id '${docId}' not found.`);
     }
@@ -28,7 +28,7 @@ const readDocument = ({ docId }) => {
         ],
     };
 };
-const editDocument = ({ docId, oldSrt, newStr }) => {
+const editDocumentTool = ({ docId, oldSrt, newStr }) => {
     if (!Object.hasOwn(docs, docId)) {
         throw new Error(`Doc with id '${docId}' not found.`);
     }
@@ -39,21 +39,13 @@ const editDocument = ({ docId, oldSrt, newStr }) => {
         ],
     };
 };
-server.registerTool('read_doc_contents', {
-    description: 'Read the contents of a document and return it as a string.',
-    inputSchema: readDocumentInputSchema,
-}, readDocument);
-server.registerTool('edit_document', {
-    description: 'Edit a document by replacing a string in the documents content with a new string',
-    inputSchema: editDocumentInputSchema,
-}, editDocument);
-server.registerResource('list_docs', 'docs://documents', {}, (uri) => ({
+const listDocsResource = (uri) => ({
     contents: [
         { uri: uri.href, text: JSON.stringify(Object.keys(docs)), mimeType: 'application/json' },
     ],
-}));
-server.registerResource('fetch_doc', new ResourceTemplate("docs://documents/{docId}", { list: undefined }), {}, (uri, params) => {
-    const docId = params.docId;
+});
+const fetchDocResource = (uri, variables) => {
+    const docId = variables.docId;
     if (!docId || !Object.hasOwn(docs, docId)) {
         throw new Error(`Doc with id '${docId}' not found.`);
     }
@@ -62,7 +54,17 @@ server.registerResource('fetch_doc', new ResourceTemplate("docs://documents/{doc
             { uri: uri.href, text: docs[docId], mimeType: 'text/plain' },
         ],
     };
-});
+};
+server.registerTool('read_doc_contents', {
+    description: 'Read the contents of a document and return it as a string.',
+    inputSchema: readDocumentToolInputSchema,
+}, readDocumentTool);
+server.registerTool('edit_document', {
+    description: 'Edit a document by replacing a string in the documents content with a new string',
+    inputSchema: editDocumentToolInputSchema,
+}, editDocumentTool);
+server.registerResource('list_docs', 'docs://documents', {}, listDocsResource);
+server.registerResource('fetch_doc', new ResourceTemplate("docs://documents/{docId}", { list: undefined }), {}, fetchDocResource);
 const main = async () => {
     const transport = new StdioServerTransport();
     await server.connect(transport);

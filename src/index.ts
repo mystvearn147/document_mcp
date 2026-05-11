@@ -1,8 +1,11 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import zod from 'zod';
-
-type ToolOutput = { content: { type: 'text'; text: string }[] };
+import type {
+  ToolCallback,
+  ReadResourceCallback,
+  ReadResourceTemplateCallback,
+} from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const server = new McpServer({ version: '0.0.1', name: 'DocumentMCP' });
 
@@ -15,17 +18,17 @@ const docs = {
   'spec.txt': 'These specifications define the technical requirements for the equipment.',
 };
 
-const readDocumentInputSchema = zod.object({
+const readDocumentToolInputSchema = zod.object({
   docId: zod.string().describe('Id of the document to read.').transform((id) => id as keyof typeof docs),
 });
 
-const editDocumentInputSchema = zod.object({
+const editDocumentToolInputSchema = zod.object({
   docId: zod.string().describe('Id of the document that will be edited.').transform((id) => id as keyof typeof docs),
   oldSrt: zod.string().describe('The text to replace. Must match exactly, including whitespace.'),
   newStr: zod.string().describe('The new text to insert in place of the old text.'),
 });
 
-const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): ToolOutput => {
+const readDocumentTool: ToolCallback<typeof readDocumentToolInputSchema> = ({ docId }) => {
   if (!Object.hasOwn(docs, docId)) {
     throw new Error(`Doc with id '${docId}' not found.`);
   }
@@ -37,7 +40,7 @@ const readDocument = ({ docId }: zod.infer<typeof readDocumentInputSchema>): Too
   };
 };
 
-const editDocument = ({ docId, oldSrt, newStr }: zod.infer<typeof editDocumentInputSchema>): ToolOutput => {
+const editDocumentTool: ToolCallback<typeof editDocumentToolInputSchema> = ({ docId, oldSrt, newStr }) => {
   if (!Object.hasOwn(docs, docId)) {
     throw new Error(`Doc with id '${docId}' not found.`);
   }
@@ -51,51 +54,56 @@ const editDocument = ({ docId, oldSrt, newStr }: zod.infer<typeof editDocumentIn
   };
 };
 
+const listDocsResource: ReadResourceCallback = (uri) => ({
+  contents: [
+    { uri: uri.href, text: JSON.stringify(Object.keys(docs)), mimeType: 'application/json' },
+  ],
+});
+
+const fetchDocResource: ReadResourceTemplateCallback = (uri, variables) => {
+  const docId = variables.docId as keyof typeof docs;
+  if (!docId || !Object.hasOwn(docs, docId)) {
+    throw new Error(`Doc with id '${docId}' not found.`);
+  }
+
+  return {
+    contents: [
+      { uri: uri.href, text: docs[docId], mimeType: 'text/plain' },
+    ],
+  };
+};
+
+
 server.registerTool(
   'read_doc_contents',
   {
     description: 'Read the contents of a document and return it as a string.',
-    inputSchema: readDocumentInputSchema,
+    inputSchema: readDocumentToolInputSchema,
   },
-  readDocument,
+  readDocumentTool,
 );
 
 server.registerTool(
   'edit_document',
   {
     description: 'Edit a document by replacing a string in the documents content with a new string',
-    inputSchema: editDocumentInputSchema,
+    inputSchema: editDocumentToolInputSchema,
   },
-  editDocument,
+  editDocumentTool,
 );
 
 server.registerResource(
   'list_docs',
   'docs://documents',
   {},
-  (uri) => ({
-    contents: [
-      { uri: uri.href, text: JSON.stringify(Object.keys(docs)), mimeType: 'application/json' },
-    ],
-  }),
+  listDocsResource,
 );
 
 server.registerResource(
   'fetch_doc',
   new ResourceTemplate("docs://documents/{docId}", { list: undefined }),
   {},
-  (uri, params) => {
-    const docId = params.docId as keyof typeof docs;
-    if (!docId || !Object.hasOwn(docs, docId)) {
-      throw new Error(`Doc with id '${docId}' not found.`);
-    }
-
-    return {
-      contents: [
-        { uri: uri.href, text: docs[docId], mimeType: 'text/plain' },
-      ],
-    };
-  },
+  fetchDocResource,
 );
 
 const main = async (): Promise<void> => {
