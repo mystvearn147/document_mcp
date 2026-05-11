@@ -1,17 +1,33 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import zod from 'zod';
+import type { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types';
 
-const client = new Client({ name: 'DocumentMCPClient', version: '0.0.1' });
-
-const listTools = async (): Promise<Awaited<ReturnType<typeof client.listTools>>['tools']> => {
-  const result = await client.listTools();
+const listTools = async (mcp: Client): Promise<zod.infer<typeof ListToolsResultSchema>['tools']> => {
+  const result = await mcp.listTools();
   return result.tools;
 };
 
-const callTool = async (toolName: string, toolInput: { [key: string]: string }) =>
-  client.callTool({ name: toolName, arguments: toolInput });
+const callTool = async (mcp: Client, toolName: string, toolInput: { [key: string]: string }) =>
+  mcp.callTool({ name: toolName, arguments: toolInput });
+
+const readResource = async (mcp: Client, uri: string): Promise<string | object | null> => {
+  const result = await mcp.readResource({ uri });
+  const resource = result.contents[0];
+  if (!resource || !Object.hasOwn(resource, 'text')) {
+    return null;
+  }
+
+  const text = Object.getOwnPropertyDescriptor(resource, 'text')?.value as string | undefined;
+  if (!text) {
+    return null;
+  }
+
+  return resource.mimeType === 'application/json' ? JSON.parse(text) : text;
+};
 
 const main = async (): Promise<void> => {
+  const client = new Client({ name: 'DocumentMCPClient', version: '0.0.1' });
   const transport = new StdioClientTransport({
     command: 'node',
     args: ['build/server.js'],
@@ -19,12 +35,20 @@ const main = async (): Promise<void> => {
   await client.connect(transport);
   console.error('Document MCP Client connected to server.');
 
-  const tools = await listTools();
-  console.log('Available tools:', tools);
-  
-  // Example: Call a tool
-  const result = await callTool('read_doc_contents', { docId: 'deposition.md' });
-  console.log('Tool result:', result);
+  const listToolsResult = await listTools(client);
+  console.log('Available tools:', listToolsResult);
+
+  const callToolResult = await callTool(client, 'read_doc_contents', { docId: 'deposition.md' });
+  console.log('Tool result:', callToolResult);
+
+  const listDocsResourceResult = await readResource(client, 'docs://documents');
+  console.log('List docs result:', listDocsResourceResult);
+
+  const fetchDocResourceResult = await readResource(client, 'docs://documents/deposition.md');
+  console.log('Fetch doc result:', fetchDocResourceResult);
+
+  await client.close();
+  console.error('Document MCP Client disconnected.');
 }
 
 main().catch((error) => {
